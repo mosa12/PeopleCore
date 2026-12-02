@@ -1,0 +1,39 @@
+services:
+  web:
+    build: ./apps/web
+    ports: ["3000:3000"]
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+    depends_on: [api]
+  api:
+    build: ./services/api
+    ports: ["4000:4000"]
+    environment:
+      API_PORT: 4000
+      PROCESSING_URL: http://processing:8000
+      JWT_SECRET: ${JWT_SECRET:-local-demo-secret}
+    depends_on: [processing, postgres, redis]
+  processing:
+    build: ./services/processing
+    ports: ["8000:8000"]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-peoplecore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_password}
+      POSTGRES_DB: ${POSTGRES_DB:-peoplecore}
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U peoplecore -d peoplecore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+volumes:
+  pgdata:
